@@ -7,8 +7,11 @@
 在 `agent-chatroom` 仓库根目录运行：
 
 ```powershell
+python -m pip install -r requirements.txt
 python -m server.main
 ```
+
+如需演示真实 Agent，先在该终端设置 `AGENT_API_KEY`，再启动后端。默认使用 ChatAnywhere 的 `deepseek-v4.1-flash`，配置见 [Agent 接口](../docs/agent_interface.md)。
 
 看到 `Chatroom listening on ...8765` 就表示后端已启动。默认监听 `127.0.0.1:8765`，并在仓库根目录创建 `chatroom.sqlite3`。
 
@@ -36,7 +39,9 @@ npm.cmd run dev
 2. 群聊消息两边都能收到，发件人页面只显示一次。
 3. 点击在线用户名发私聊，再搜索刚发过的消息。
 4. 关闭一个标签页，确认另一边的在线列表更新。
-5. 发出 `@Agent 总结刚才的消息`。当前版本缺少正式模型 Runner，预期显示 Agent 失败提示，此后仍能继续发普通消息。
+5. 发出 `@Agent 总结刚才的消息`。配置模型后，发起者可查看工具调用状态和返回条数，其他会话成员能收到 Agent 回复。未配置模型时，页面显示 Agent 不可用提示，普通消息仍能收发。
+
+也可试试 `@agent 把“会议改到周五”翻译成英文`、`@Agent 解释一下 TCP 和 UDP 的区别` 或 `@Agent 把你刚才的总结改成一条群公告`。前两条可直接回答，第三条需要查询当前会话的记录。
 
 ## 两台主机局域网联调
 

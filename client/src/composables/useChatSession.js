@@ -223,8 +223,9 @@ export function useChatSession() {
     if (uncertain[id]) return
     const snapshot = drafts[id] ?? ''
     const text = snapshot.trim()
-    const agent = Boolean(mode || text.startsWith('@Agent '))
-    const body = text.startsWith('@Agent ') ? text.slice(7).trim() : text
+    const mention = text.match(/^@agent\s+/i)
+    const agent = Boolean(mode || mention)
+    const body = mention ? text.slice(mention[0].length) : text
     const instruction = mode && !body ? (mode === 'summary' ? '总结当前会话' : '提取当前会话的待办事项') : body
     if (agent ? !instruction : !text) return
     if (Array.from(agent ? instruction : text).length > 2000) {
