@@ -2,6 +2,18 @@
 
 由后端和 Agent 共同维护。后端负责识别调用者、检查会话权限、调度任务，并提供绑定权限的工具。Agent 负责模型接入、Function Calling、工具选择和回复生成。Agent 通过 Python 函数与后端集成，所需历史由注入的工具提供。客户端协议见 [TCP 协议](protocol.md)。
 
+## 启用模型
+
+使用 Python 3.11 或更新版本，在仓库根目录运行 `python -m pip install -r requirements.txt`。在启动后端的终端中设置环境变量，再运行 `python -m server.main`。
+
+| 环境变量 | 默认值 | 用途 |
+| --- | --- | --- |
+| `AGENT_API_KEY` | 无 | ChatAnywhere 的 API 密钥，只在后端进程中设置 |
+| `AGENT_BASE_URL` | `https://api.chatanywhere.tech/v1` | 兼容 Chat Completions 的 API 根地址 |
+| `AGENT_MODEL` | `deepseek-v4.1-flash` | 支持工具调用的模型 ID |
+
+后端会将指令和授权查询返回的聊天记录发送给配置的模型服务。课堂联调可使用测试聊天内容。密钥未设置或服务不可用时，Agent 返回 `AGENT_UNAVAILABLE`，普通聊天仍可使用。
+
 ## 1. 入口和类型
 
 入口固定为 `agent.runner.run_task`。下列签名是 `agent/runner.py` 和 `server/tools/` 的联调契约。后端和 Agent 从 `agent.types` 导入公共类型，从 `agent.errors` 导入异常。测试可向 `ChatServer` 的 `run_task` 参数注入同签名的异步函数，第 3 节提供完整示例。字段与 TCP 协议同名时含义一致。
@@ -92,7 +104,7 @@ async def run_task(
 ) -> AgentResult: ...
 ```
 
-`context` 由后端构造。`trigger_message_id` 是已经写入数据库的 `@Agent` 消息 ID，`instruction` 是去掉 `@Agent ` 前缀的指令正文。`auto` 按指令执行问答、摘要或待办提取，`summary` 和 `todos` 分别固定为摘要和待办提取。返回 `text` 使用可直接显示的纯文本，可用换行组织要点。后端验证去除首尾空白后长度为 1–2000 个 Unicode 字符。
+`context` 由后端构造。`trigger_message_id` 是已经写入数据库的 `@Agent` 消息 ID，`instruction` 是去掉 `@Agent ` 前缀的指令正文。`auto` 按用户的自然语言要求执行问答、翻译、改写、生成代码等文字任务，模型在任务需要聊天记录时调用历史工具。`summary` 和 `todos` 分别固定为聊天摘要和待办提取。返回 `text` 使用可直接显示的纯文本，可用换行组织要点。后端验证去除首尾空白后长度为 1–2000 个 Unicode 字符。
 
 | `AgentContext` 字段 | 来源与用途 |
 | --- | --- |
@@ -115,7 +127,7 @@ async def run_task(
 - 后端为每个任务创建工具函数，将任务发起者、会话和触发消息 ID 绑定到函数中。模型工具参数中只有表格所列字段。后端在每次调用时重新校验访问权限，并限制查询结果的 `message_id < trigger_message_id`。这样，即使任务晚于触发消息开始，也只读取触发前的消息。
 - `limit`、`keyword`、`before_id` 和分页顺序与 `history.list` 一致。存在 `before_id` 时同时应用该值和触发消息的上界。工具通过后端的数据访问层查询 SQLite。没有匹配项时返回 `{"messages":[],"next_before_id":null}`。
 - 参数非法、无访问权限或查询失败时，工具抛出 `agent.errors.ToolError`。异常的 `.code` 与 `.message` 按 `ToolErrorInfo` 定义，供模型决定修正参数或交由 Agent 返回任务失败。公开错误信息由后端生成，聊天记录和查询参数留在工具与模型的调用链中。
-- Agent 按模型返回的工具请求调用注入函数，把真实结果交回模型后继续生成。同一任务内按顺序执行工具调用，最多执行 8 次。摘要、待办和基于聊天内容的问答需要至少一次成功的历史工具调用。若查询成功但没有结果，回复应说明当前范围内没有可用消息。
+- Agent 按模型返回的工具请求调用注入函数，把真实结果交回模型后继续生成。同一任务内按顺序执行工具调用，最多执行 8 次。聊天摘要、聊天待办和基于聊天内容的问答需要至少一次成功的历史工具调用。若查询成功但没有结果，回复说明当前范围内没有可用消息。独立的文字任务可以直接回复。自动模式发起查询后也需要至少一次成功的调用才能返回答案，查询失败可在调用预算内重试。
 
 ### 2.1 参数、分页与读取范围
 
