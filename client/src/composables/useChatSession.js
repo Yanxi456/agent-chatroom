@@ -223,10 +223,16 @@ export function useChatSession() {
     if (uncertain[id]) return
     const snapshot = drafts[id] ?? ''
     const text = snapshot.trim()
-    const agent = Boolean(mode || text.startsWith('@Agent '))
-    const body = text.startsWith('@Agent ') ? text.slice(7).trim() : text
+    const mention = text.match(/([ \t]*)@agent([ \t]*)/i)
+    const agent = Boolean(mode || mention)
+    const body = mention
+      ? text.replace(mention[0], mention[1] && mention[2] ? ' ' : mention[1] || mention[2]).trim()
+      : text
     const instruction = mode && !body ? (mode === 'summary' ? '总结当前会话' : '提取当前会话的待办事项') : body
-    if (agent ? !instruction : !text) return
+    if (!instruction) {
+      if (mention) notice.value = '请输入要交给 Agent 的指令。'
+      return
+    }
     if (Array.from(agent ? instruction : text).length > 2000) {
       notice.value = '消息或指令最多可输入 2000 个字符。'
       return
@@ -265,17 +271,17 @@ export function useChatSession() {
     void send()
   }
 
-  async function insertEmoji() {
+  async function insertComposerText(value, replaceSelection) {
     const input = composer.value
+    if (!input) return
     const id = active.value
     const text = drafts[id] ?? ''
     const start = input.selectionStart
-    const end = input.selectionEnd
-    const emoji = '🙂'
-    drafts[id] = text.slice(0, start) + emoji + text.slice(end)
+    const end = replaceSelection ? input.selectionEnd : start
+    drafts[id] = text.slice(0, start) + value + text.slice(end)
     await nextTick()
     input.focus()
-    input.setSelectionRange(start + emoji.length, start + emoji.length)
+    input.setSelectionRange(start + value.length, start + value.length)
   }
 
   watch(() => currentMessages.value.at(-1)?.message_id, async (latest, previous) => {
@@ -291,7 +297,9 @@ export function useChatSession() {
     demo, mock, latency, peer, keyword, reviewing, loading, history,
     currentMessages, latestMessages, time, currentTasks, stateText, notice, uncertain,
     sending, drafts, logout, selectRoom, openDm, loadHistory, reviewUncertain,
-    resolveUncertain, send, onEnter, insertEmoji,
+    resolveUncertain, send, onEnter,
+    insertEmoji: () => insertComposerText('🙂', true),
+    insertAgentMention: () => insertComposerText('@Agent ', false),
     setMessagePane: element => { messagePane.value = element },
     setComposer: element => { composer.value = element },
   }
