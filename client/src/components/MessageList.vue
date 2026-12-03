@@ -1,5 +1,6 @@
 <script setup>
 import { computed } from 'vue'
+import AgentMarkdown from './AgentMarkdown.vue'
 import ChatAvatar from './ChatAvatar.vue'
 import ChatIcon from './ChatIcon.vue'
 
@@ -63,7 +64,7 @@ const isAgentRequest = message => message.kind === 'user' && message.task_id != 
           </div>
           <div v-for="message in group.messages" :key="message.message_id" class="bubble"
             :class="{ 'agent-result': group.agent, 'agent-request': isAgentRequest(message) }">
-            <template v-if="group.agent"><h2>Agent 结果</h2>{{ message.text }}</template>
+            <AgentMarkdown v-if="group.agent" :text="message.text" />
             <template v-else-if="isAgentRequest(message)"><span class="agent-tag">@Agent</span>{{ message.text.slice(agentPrefix.length) }}</template>
             <template v-else>{{ message.text }}</template>
           </div>
